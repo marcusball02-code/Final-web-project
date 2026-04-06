@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wordle Clone Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Clear+Sans:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-bg: #f8f9fa;
+            --color-text: #333333;
+            --color-correct: #198754; /* Bootstrap success green */
+            --color-present: #ffc107; /* Bootstrap warning yellow */
+            --color-absent: #6c757d;  /* Bootstrap secondary grey text */
+            --color-empty: #f8f9fa;
+            --color-border: #dee2e6;
+            --color-key: #e9ecef;
+            --font-family: 'Inter', 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            font-family: var(--font-family);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: #212529; /* Bootstrap dark navbar color */
+            color: white;
+            box-sizing: border-box;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 28px;
+            letter-spacing: 2px;
+            text-align: center;
+            flex-grow: 1;
+            font-weight: 700;
+        }
+
+        .back-link {
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 14px;
+            padding: 8px 12px;
+            border: 1px solid white;
+            border-radius: 5px;
+            transition: background-color 0.2s;
+        }
+
+        .back-link:hover {
+            background-color: rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        #game {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 500px;
+            flex-grow: 1;
+            justify-content: space-between;
+            padding-top: 30px;
+            box-sizing: border-box;
+        }
+
+        #board-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-grow: 1;
+        }
+
+        #board {
+            display: grid;
+            grid-template-rows: repeat(6, 1fr);
+            grid-gap: 5px;
+            padding: 10px;
+            box-sizing: border-box;
+            width: 350px;
+            height: 420px;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-gap: 5px;
+        }
+
+        .tile {
+            width: 100%;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 32px;
+            font-weight: bold;
+            box-sizing: border-box;
+            color: var(--color-text);
+            text-transform: uppercase;
+            user-select: none;
+            border: 2px solid var(--color-border);
+        }
+
+        /* Animations */
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            40% { transform: scale(1.1); opacity: 1; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .tile[data-animation="pop"] {
+            animation: popIn 0.1s ease-in-out;
+            border-color: #565758;
+        }
+
+        @keyframes flipIn {
+            0% { transform: rotateX(-90deg); }
+            100% { transform: rotateX(0); }
+        }
+
+        .tile.flip {
+            animation: flipIn 0.5s ease-in;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translateX(-1px); }
+            20%, 80% { transform: translateX(2px); }
+            30%, 50%, 70% { transform: translateX(-4px); }
+            40%, 60% { transform: translateX(4px); }
+        }
+
+        .row.shake {
+            animation: shake 0.6s;
+        }
+
+        /* Keyboard */
+        #keyboard-container {
+            height: 200px;
+            width: 100%;
+            margin-bottom: 20px;
+            user-select: none;
+        }
+
+        .keyboard-row {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 8px;
+        }
+
+        .key {
+            font-family: inherit;
+            font-weight: bold;
+            border: 0;
+            padding: 0;
+            margin: 0 3px;
+            height: 58px;
+            border-radius: 4px;
+            cursor: pointer;
+            user-select: none;
+            background-color: var(--color-key);
+            color: var(--color-text);
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-transform: uppercase;
+            -webkit-tap-highlight-color: rgba(0,0,0,0.3);
+            transition: transform 0.1s;
+        }
+
+        .key:active {
+            transform: scale(0.9);
+        }
+
+        .key.large {
+            flex: 1.5;
+            font-size: 15px;
+        }
+
+        /* Status colors */
+        .tile.correct, .key.correct {
+            background-color: var(--color-correct) !important;
+            border-color: var(--color-correct);
+            color: white !important;
+        }
+
+        .tile.present, .key.present {
+            background-color: var(--color-present) !important;
+            border-color: var(--color-present);
+            color: white !important;
+        }
+
+        .tile.absent, .key.absent {
+            background-color: var(--color-absent) !important;
+            border-color: var(--color-absent);
+            color: white !important;
+        }
+
+        /* Modal */
+        #message-modal {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #fff;
+            color: #000;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #message-modal.show {
+            opacity: 1;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <a href="index.html" class="back-link">← Portfolio</a>
+        <h1>WORDLE</h1>
+        <a href="scratch.html" class="back-link">Scratch →</a>
+    </header>
+
+    <div id="message-modal"></div>
+
+    <div id="game">
+        <div id="board-container">
+            <div id="board"></div>
+        </div>
+
+        <div id="keyboard-container">
+            <div class="keyboard-row">
+                <button class="key" data-key="Q">Q</button>
+                <button class="key" data-key="W">W</button>
+                <button class="key" data-key="E">E</button>
+                <button class="key" data-key="R">R</button>
+                <button class="key" data-key="T">T</button>
+                <button class="key" data-key="Y">Y</button>
+                <button class="key" data-key="U">U</button>
+                <button class="key" data-key="I">I</button>
+                <button class="key" data-key="O">O</button>
+                <button class="key" data-key="P">P</button>
+            </div>
+            <div class="keyboard-row">
+                <div class="spacer" style="flex: 0.5;"></div>
+                <button class="key" data-key="A">A</button>
+                <button class="key" data-key="S">S</button>
+                <button class="key" data-key="D">D</button>
+                <button class="key" data-key="F">F</button>
+                <button class="key" data-key="G">G</button>
+                <button class="key" data-key="H">H</button>
+                <button class="key" data-key="J">J</button>
+                <button class="key" data-key="K">K</button>
+                <button class="key" data-key="L">L</button>
+                <div class="spacer" style="flex: 0.5;"></div>
+            </div>
+            <div class="keyboard-row">
+                <button class="key large" data-key="ENTER">ENTER</button>
+                <button class="key" data-key="Z">Z</button>
+                <button class="key" data-key="X">X</button>
+                <button class="key" data-key="C">C</button>
+                <button class="key" data-key="V">V</button>
+                <button class="key" data-key="B">B</button>
+                <button class="key" data-key="N">N</button>
+                <button class="key" data-key="M">M</button>
+                <button class="key large" data-key="BACKSPACE">⌫</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const WORD_LENGTH = 5;
+        const FLIP_ANIMATION_DURATION = 500;
+        const DANCE_ANIMATION_DURATION = 500;
+        
+        // A small dictionary for testing
+        const dictionary = [
+            "APPLE", "TRAIN", "HOUSE", "MOUSE", "SNAKE", "BRICK", "CRANE", "SLATE", "REACT", "BUILD", "DANCE",
+            "POWER", "HEART", "PIZZA", "SMASH", "GHOST", "BLADE", "STORM", "WORLD", "LIGHT", "WATER", "EARTH"
+        ];
+        
+        const targetWord = dictionary[Math.floor(Math.random() * dictionary.length)];
+        
+        const board = document.getElementById("board");
+        const keyboard = document.getElementById("keyboard-container");
+        
+        let guesses = [[]]; // Array of arrays containing letters
+        let currentGuessIndex = 0;
+        let isGameOver = false;
+
+        // Initialize Board
+        function initBoard() {
+            for (let i = 0; i < 6; i++) {
+                let row = document.createElement("div");
+                row.className = "row";
+                row.id = `row-${i}`;
+                
+                for (let j = 0; j < WORD_LENGTH; j++) {
+                    let tile = document.createElement("div");
+                    tile.className = "tile";
+                    tile.id = `tile-${i}-${j}`;
+                    row.appendChild(tile);
+                }
+                board.appendChild(row);
+            }
+        }
+
+        // Handle Keyboard input
+        keyboard.addEventListener("click", (e) => {
+            if (e.target.matches("button") && !isGameOver) {
+                const key = e.target.getAttribute("data-key");
+                handleInput(key);
+            }
+        });
+
+        // Handle physical keyboard
+        document.addEventListener("keydown", (e) => {
+            if (isGameOver) return;
+            let key = e.key.toUpperCase();
+            if (key === "ENTER" || key === "BACKSPACE" || /^[A-Z]$/.test(key)) {
+                handleInput(key);
+            }
+        });
+
+        function handleInput(key) {
+            const currentGuess = guesses[currentGuessIndex];
+            
+            if (key === "BACKSPACE") {
+                if (currentGuess.length > 0) {
+                    currentGuess.pop();
+                    updateBoard();
+                }
+                return;
+            }
+
+            if (key === "ENTER") {
+                if (currentGuess.length === WORD_LENGTH) {
+                    submitGuess();
+                } else {
+                    showMessage("Not enough letters");
+                    shakeRow();
+                }
+                return;
+            }
+
+            if (currentGuess.length < WORD_LENGTH) {
+                currentGuess.push(key);
+                updateBoard();
+                
+                // Add pop animation
+                const tile = document.getElementById(`tile-${currentGuessIndex}-${currentGuess.length - 1}`);
+                tile.setAttribute("data-animation", "pop");
+                setTimeout(() => tile.removeAttribute("data-animation"), 100);
+            }
+        }
+
+        function updateBoard() {
+            const currentGuess = guesses[currentGuessIndex];
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                const tile = document.getElementById(`tile-${currentGuessIndex}-${i}`);
+                tile.textContent = currentGuess[i] || "";
+            }
+        }
+
+        function submitGuess() {
+            const currentGuess = guesses[currentGuessIndex];
+            const guessString = currentGuess.join("");
+            
+            // In a real app we'd validate against a dictionary here
+            
+            const targetWordArr = targetWord.split("");
+            const guessArr = [...currentGuess];
+            const results = Array(WORD_LENGTH).fill("absent");
+            
+            // First pass: correct
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                if (guessArr[i] === targetWordArr[i]) {
+                    results[i] = "correct";
+                    targetWordArr[i] = null; // consume
+                    guessArr[i] = null;
+                }
+            }
+            
+            // Second pass: present
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                if (guessArr[i] && targetWordArr.includes(guessArr[i])) {
+                    results[i] = "present";
+                    targetWordArr[targetWordArr.indexOf(guessArr[i])] = null; // consume
+                }
+            }
+
+            // Animate and apply colors
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                setTimeout(() => {
+                    const tile = document.getElementById(`tile-${currentGuessIndex}-${i}`);
+                    tile.classList.add("flip");
+                    tile.classList.add(results[i]);
+                    
+                    // Update keyboard color
+                    const keyBtn = document.querySelector(`.key[data-key='${currentGuess[i]}']`);
+                    if (keyBtn) {
+                        // Priority correct > present > absent
+                        if (!keyBtn.classList.contains("correct")) {
+                            if (results[i] === "correct" || (results[i] === "present" && !keyBtn.classList.contains("correct"))) {
+                                keyBtn.className = `key ${results[i]}`;
+                            } else if (results[i] === "absent" && !keyBtn.classList.contains("present")) {
+                                keyBtn.classList.add("absent");
+                            }
+                        }
+                    }
+                }, i * (FLIP_ANIMATION_DURATION / 2));
+            }
+
+            // Wait for animations to finish before checking win state
+            setTimeout(() => {
+                if (guessString === targetWord) {
+                    showMessage("Magnificent!");
+                    isGameOver = true;
+                } else {
+                    currentGuessIndex++;
+                    if (currentGuessIndex >= 6) {
+                        showMessage(`Game Over! Word was ${targetWord}`);
+                        isGameOver = true;
+                    } else {
+                        guesses.push([]);
+                    }
+                }
+            }, WORD_LENGTH * (FLIP_ANIMATION_DURATION / 2) + 100);
+        }
+
+        function showMessage(msg) {
+            const modal = document.getElementById("message-modal");
+            modal.textContent = msg;
+            modal.classList.add("show");
+            setTimeout(() => {
+                if (!isGameOver || msg === "Not enough letters") {
+                    modal.classList.remove("show");
+                }
+            }, 2000);
+        }
+
+        function shakeRow() {
+            const row = document.getElementById(`row-${currentGuessIndex}`);
+            row.classList.remove("shake");
+            void row.offsetWidth; // trigger reflow
+            row.classList.add("shake");
+        }
+
+        // Run
+        initBoard();
+
+    </script>
+</body>
+</html>
